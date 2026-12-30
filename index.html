@@ -80,6 +80,17 @@ body:before{will-change:transform}
 #yr .f{background:linear-gradient(#fff 8%,var(--a) 35%,var(--b) 70%,var(--c));-webkit-background-clip:text;background-clip:text;color:transparent}
 #yr .s{--e:color-mix(in srgb,var(--c) 62%,#000);color:var(--e);text-shadow:0.5px 1px 0 var(--e),1.0px 2px 0 var(--e),1.5px 3px 0 var(--e),2.0px 4px 0 var(--e),2.5px 5px 0 var(--e),3.0px 6px 0 var(--e),3.5px 7px 0 var(--e),4.0px 8px 0 var(--e),4.5px 9px 0 var(--e),5.0px 10px 0 var(--e),5.5px 11px 0 var(--e),8px 20px 22px #000}
 #yr{display:grid;justify-content:center;transform:perspective(420px) rotateX(18deg);margin-bottom:28px;filter:drop-shadow(0 0 14px var(--b))}
+#msg{display:block;padding-bottom:54px}
+#pick{position:absolute;right:10px;bottom:10px;width:42px;height:42px;padding:0;display:grid;place-items:center;border-radius:50%;border:1px solid #4a3c1c;background:#241b0c center/cover;color:#f6dc93}
+#pick.has{border:2px solid #f6dc93;box-shadow:0 0 14px #d4a63c88}#pick.has svg{visibility:hidden}
+.glass.pic{box-sizing:border-box;position:relative;overflow:hidden;padding:0}
+.pic i{position:absolute;inset:-20px;background:center/cover;filter:blur(16px) brightness(.55)}
+.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.arrow{display:block;margin:0 auto 12px;padding:12px 34px;border-radius:40px;border:0;background:linear-gradient(100deg,var(--a),var(--b),var(--c));color:#12070a;font:700 15px Cinzel,serif;letter-spacing:.08em;box-shadow:0 0 26px var(--b)}
+#fin.done .d3 *{animation:none!important}
+.full{position:fixed;inset:0;z-index:6;background:#000;animation:bl .3s}
+.full img{width:100%;height:100%;object-fit:contain}
+.full .arrow{position:absolute;left:50%;transform:translateX(-50%);margin:0;bottom:calc(20px + env(safe-area-inset-bottom,0px))}
 </style></head><body>
 <canvas id="bg"></canvas>
 <button id="snd" aria-label="Sound on or off">🔊</button>
@@ -91,7 +102,7 @@ body:before{will-change:transform}
 <div class="card">
 <label for="to">Recipient’s name</label><input id="to" maxlength="30" placeholder="Who is this surprise for?">
 <label for="fr">Your name</label><input id="fr" maxlength="30" placeholder="Your name">
-<label for="msg">Your New Year message</label><textarea id="msg" rows="4" maxlength="300" placeholder="Write something from the heart..."></textarea>
+<label for="msg">Your New Year message</label><div style="position:relative"><textarea id="msg" rows="4" maxlength="300" placeholder="Write something from the heart..."></textarea><button type="button" id="pick" aria-label="Add photo"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5H5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6M19 2v6M16 5h6M3 17l5-5 4 4 2-2 4 4"/></svg></button></div><input type="file" id="file" accept="image/*" hidden><button type="button" id="rm" class="lnk" hidden>Remove photo ✕</button>
 <div id="count" style="text-align:right;font-size:12px;color:var(--mu)">0/300</div>
 <div id="sug" class="sug"></div>
 
@@ -118,9 +129,11 @@ const SND={f:'SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMQAAAAAAAAAAAAAA//twwA
 const BASE='https://claude.ai/artifact/FFNf1JackDRSbQo5Hf8u1d';
 // Firebase Realtime Database URL, e.g. https://myapp-default-rtdb.firebaseio.com (no slash at the end)
 const DB='https://zenith-2027-880ad-default-rtdb.asia-southeast1.firebasedatabase.app';
-let saved={key:'',id:''};
-async function shorten(){const key=enc();if(!DB||saved.key===key)return;const[t,f,m,s]=data(),id=[...crypto.getRandomValues(new Uint8Array(7))].map(v=>B62[v%62]).join('');
-try{const r=await fetch(`${DB}/w/${id}.json`,{method:'PUT',body:JSON.stringify({t,f,m,s})});if(!r.ok)throw 0;saved={key,id:'s'+id}}catch(e){toast('Short link could not be saved. Using the long link.')}}
+let saved={key:'',id:''},img='';
+const K=()=>enc()+img.length+img.slice(-60);
+function setImg(v){img=v;const p=$('pick');p.classList.toggle('has',!!v);p.style.backgroundImage=v?`url(${v})`:'';$('rm').hidden=!v;$('ready').hidden=true}
+async function shorten(){const key=K();if(!DB||saved.key===key)return;const[t,f,m,s]=data(),id=[...crypto.getRandomValues(new Uint8Array(7))].map(v=>B62[v%62]).join('');
+try{const r=await fetch(`${DB}/w/${id}.json`,{method:'PUT',body:JSON.stringify({t,f,m,s,...(img&&{i:img})})});if(!r.ok)throw 0;saved={key,id:'s'+id}}catch(e){toast(img?'Photo could not be saved, so this link has no photo.':'Short link could not be saved. Using the long link.')}}
 const $=i=>document.getElementById(i),R=(a=1,b=0)=>b+Math.random()*(a-b),pick=a=>a[Math.random()*a.length|0];
 const T=[
 ['Golden Dreams','Luxury gold glow','✨','#3a2a08','#080502','#2b1f07',['#fff0b8','#e7b84a','#b8862b'],['#ffe28a','#ffc247','#fff4cc']],
@@ -186,24 +199,25 @@ function dec(h){const txt=x=>new TextDecoder().decode(new Uint8Array(x.match(/..
 if(h.startsWith('#w-'))return JSON.parse(txt(h.slice(3)));
 let n=0n;for(const c of h.slice(2)){const v=B62.indexOf(c);if(v<0)throw 0;n=n*62n+BigInt(v)}
 const s=txt(n.toString(16)),[to,fr,...m]=s.slice(2).split('\n');if(!fr)throw 0;return[to,fr,s[1]=='~'?m.join('\n'):SUG[s[1]]||SUG[1],+s[0]]}
-const link=()=>(BASE&&/claude/.test(location.hostname)?BASE:location.href.split(/[?#]/)[0].replace(/index\.html$/,''))+'#'+(saved.key===enc()?saved.id:enc());
+const link=()=>(BASE&&/claude/.test(location.hostname)?BASE:location.href.split(/[?#]/)[0].replace(/index\.html$/,''))+'#'+(saved.key===K()?saved.id:enc());
 function copy(s,m){const old=()=>{const a=document.createElement('textarea');a.value=s;document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();toast(ok?m:'Copy was blocked. Press and hold the text to copy it.')};
 navigator.clipboard?navigator.clipboard.writeText(s).then(()=>toast(m),old):old()}
 function paint(){[...$('ths').children].forEach((b,i)=>b.setAttribute('aria-pressed',i==sel))}
 function preview(){show('s2');$('load').hidden=false;$('gate').hidden=true;timers.push(setTimeout(()=>{$('load').hidden=true;$('gate').hidden=false},1700))}
 const esc=s=>s.replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
-function open_(){show('s3');const d=data().slice(0,3).map(esc),rv=s=>`class="rv" style="animation-delay:${s}s"`;
+function open_(){show('s3');$('fin').classList.remove('done');const d=data().slice(0,3).map(esc),rv=s=>`class="rv" style="animation-delay:${s}s"`;
 $('hny').innerHTML=[...'HAPPY NEW YEAR'].map((c,i)=>`<span style="animation-delay:${i*.07}s">${c}</span>`).join('');
 $('fin').innerHTML=`<div class="d3"><div class="card glass rv" style="animation-delay:2.1s"><h3>${words('Dear '+d[0]+',',2.4)}</h3><p ${rv(3.2)}>A special wish from <b>${d[1]}</b></p><p ${rv(4)}>${d[2]}</p><h3 ${rv(5)}>May your 2027 be extraordinary! ✨</h3></div></div>
+${img?`<div id="ph" class="d3" hidden><div class="card glass pic"><i style="background-image:url(${img})"></i><img src="${img}" alt="Photo"></div></div><div ${rv(5.8)}><button class="arrow" id="next" data-a="photo">Next ➜</button></div>`:''}
 <div ${rv(6)}><div class="acts"><button class="btn" data-a="replay">↻ Replay</button><button class="btn" data-a="share">Share this surprise</button></div><button class="lnk" data-a="new">Create your own surprise ✨</button><p class="by">Made by Zenith_Edit.111</p></div>`;
 next=0;$('yr').innerHTML=$('yr').innerHTML;
 confetti(calm?10:36);burst(W*.25,H*.25,cur()[7][0]);burst(W*.75,H*.4,cur()[7][1]);boom()}
-const acts={copy:()=>copy(link(),'Link copied'),insta:()=>{send();copy(link(),'Link copied. Paste it in an Instagram chat.');window.open('https://www.instagram.com/','_blank','noopener')},
+const acts={photo,copy:()=>copy(link(),'Link copied'),insta:()=>{send();copy(link(),'Link copied. Paste it in an Instagram chat.');window.open('https://www.instagram.com/','_blank','noopener')},
 preview,open:()=>{audio();buzz([30,50,60]);fx('boomfx','',900);open_()},replay:open_,
 share:()=>{send();const u=link();navigator.share?navigator.share({title:'A New Year surprise',url:u}).catch(e=>e.name!='AbortError'&&copy(u,'Link copied')):copy(u,'Link copied')},
-new:()=>{if(!got)return show('s1');got=false;['to','fr','msg'].forEach(i=>$(i).value='');sel=0;paint();input();try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}show('s1')}};
+new:()=>{if(!got)return show('s1');got=false;setImg('');['to','fr','msg'].forEach(i=>$(i).value='');sel=0;paint();input();try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}show('s1')}};
 function input(){$('count').textContent=$('msg').value.length+'/300';$('ready').hidden=true}
-document.addEventListener('click',e=>{audio();const b=e.target.closest('button');if(!b)return;ding();buzz(12);if(b.matches('.btn'))burst(e.clientX,e.clientY,pick(cur()[7]),22,2.6);acts[b.dataset.a]?.()});
+document.addEventListener('click',e=>{audio();if(e.target.closest('.pic'))return full();const b=e.target.closest('button');if(!b)return;ding();buzz(12);if(b.matches('.btn'))burst(e.clientX,e.clientY,pick(cur()[7]),22,2.6);acts[b.dataset.a]?.()});
 SUG.forEach(s=>{const b=document.createElement('button');b.textContent=s;b.onclick=()=>{$('msg').value=s;input()};$('sug').append(b)});
 T.forEach((t,i)=>{const b=document.createElement('button');b.className='th';b.style.background=`linear-gradient(135deg,${t[3]},#0b0906)`;b.innerHTML=`<i>${t[2]}</i><b>${t[0]}</b><small>${t[1]}</small>`;b.onclick=()=>{sel=i;paint();input()};$('ths').append(b)});
 ['to','fr','msg'].forEach(i=>$(i).oninput=input);
@@ -211,9 +225,15 @@ $('make').onclick=()=>{const miss=['to','fr'].find(i=>!$(i).value.trim());if(mis
 const b=$('make');b.disabled=true;b.textContent='✨ PREPARING...';audio();setTimeout(async()=>{await shorten();buzz(30);confetti(50);b.disabled=false;b.textContent='CREATE MY SURPRISE ✨';$('link').value=link();$('wa').href='https://wa.me/?text='+encodeURIComponent('A New Year surprise for you ✨ '+link());$('ready').hidden=false;$('ready').scrollIntoView({behavior:'smooth'})},600)};
 $('wa').onclick=send;
 $('snd').onclick=()=>{audio();mute=!mute;$('snd').textContent=mute?'🔇':'🔊';ac&&(mute?ac.suspend():ac.resume())};
-async function fromHash(){const h=location.hash;if(!/^#(w-|y|s)/.test(h))return;try{let d;if(h[1]=='s'){show('s2');$('load').hidden=false;$('gate').hidden=true;const j=await(await fetch(`${DB}/w/${h.slice(2)}.json`)).json();d=[j.t,j.f,j.m,j.s]}else d=dec(h);
-['to','fr','msg'].forEach((i,n)=>$(i).value=String(d[n]).slice(0,300));sel=T[d[3]]?d[3]:0;got=true;paint();input();if(h[1]=='s')saved={key:enc(),id:h.slice(1)};preview()}catch(e){show('s1');toast('Could not open this surprise. Check the link and your internet.')}}
+async function fromHash(){const h=location.hash;if(!/^#(w-|y|s)/.test(h))return;try{let d;if(h[1]=='s'){show('s2');$('load').hidden=false;$('gate').hidden=true;const j=await(await fetch(`${DB}/w/${h.slice(2)}.json`)).json();d=[j.t,j.f,j.m,j.s];setImg(/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(j.i)?j.i:'')}else{d=dec(h);setImg('')}
+['to','fr','msg'].forEach((i,n)=>$(i).value=String(d[n]).slice(0,300));sel=T[d[3]]?d[3]:0;got=true;paint();input();if(h[1]=='s')saved={key:K(),id:h.slice(1)};preview()}catch(e){show('s1');toast('Could not open this surprise. Check the link and your internet.')}}
 addEventListener('resize',size);
 addEventListener('pointermove',e=>px=e.clientX/W-.5);addEventListener('hashchange',fromHash);
+function full(){const e=document.createElement('div');e.className='full';e.innerHTML=`<img src="${img}" alt="Photo"><button class="arrow">⬅ Back</button>`;e.querySelector('button').onclick=()=>e.remove();document.body.append(e);ding()}
+function photo(){const f=$('fin'),c=f.querySelector('.d3'),p=$('ph'),[a,b]=p.hidden?[c,p]:[p,c];if(a.busy)return;a.busy=true;f.classList.add('done');if(a===c)p.firstChild.style.height=c.firstChild.offsetHeight+'px';
+a.animate([{transform:'perspective(900px) rotateY(0)',filter:'blur(0px)'},{transform:'perspective(900px) rotateY(90deg)',filter:'blur(3px)'}],{duration:350,easing:'ease-in'}).onfinish=()=>{a.busy=false;a.hidden=true;b.hidden=false;$('next').textContent=b==p?'⬅ Back':'Next ➜';b.animate([{transform:'perspective(900px) rotateY(-90deg)',filter:'blur(3px)'},{transform:'perspective(900px) rotateY(0)',filter:'blur(0px)'}],{duration:700,easing:'cubic-bezier(.2,.8,.2,1.25)'})}}
+$('pick').onclick=()=>$('file').click();
+$('rm').onclick=()=>setImg('');
+$('file').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const b=await createImageBitmap(file),k=Math.min(1,900/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);g.drawImage(b,0,0,c.width,c.height);let q=.8,u=c.toDataURL('image/jpeg',q);while(u.length>200000&&q>.3)u=c.toDataURL('image/jpeg',q-=.1);setImg(u)}catch(x){toast('This photo could not be opened.')}e.target.value=''};
 size();paint();input();theme();fromHash();requestAnimationFrame(frame);
 </script></body></html>
